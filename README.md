@@ -46,6 +46,18 @@ BerryWiki's render.
 
 ## Try it
 
+You need:
+
+- Bash, git, and [yq](https://github.com/mikefarah/yq) v4 (mikefarah's; the
+  Python `yq` some package managers install is a different tool) for
+  `fetch-pins.sh`
+- Rust 1.89 or later, and a C linker (`cc`, e.g. Debian's `build-essential`)
+- [bun](https://bun.sh) (CI uses 1.3.14) and Chromium or Chrome for the
+  browser check
+- curl for `tools/e2e-mint.sh`
+- network access the first time, to fetch the pinned repositories and the
+  Rust and bun dependencies
+
 ```sh
 ./scripts/fetch-pins.sh          # BerryWiki + ProgBlocks at the commits in pins.kyaml
 cargo test --workspace           # host, block, conformance and pin tests
