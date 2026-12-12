@@ -10,22 +10,34 @@
 // Prints a JSON summary (for docs/reports/) and exits 1 on any failure.
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
-import { readFile, readdir, stat } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 
-/** Serves one directory over HTTP on a free port; resolves to the server. */
-function serve(root) {
+/** Serves one directory over HTTP on a free port; resolves to the server.
+ *  `root` ends with a path separator. Symlinks leading outside it are refused. */
+async function serve(root) {
+  const realRoot = (await realpath(root)) + sep;
   const server = createServer(async (req, res) => {
-    const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
-    if (!path.startsWith(root)) return res.writeHead(403).end();
+    let pathname;
     try {
-      res.writeHead(200, { 'content-type': types[extname(path)] || 'application/octet-stream' });
-      res.end(await readFile(path));
+      pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     } catch {
-      res.writeHead(404).end();
+      return res.writeHead(400).end(); // malformed percent escape
     }
+    const path = normalize(join(root, pathname));
+    if (!path.startsWith(root)) return res.writeHead(403).end();
+    let body;
+    try {
+      const target = await realpath(path);
+      if (!target.startsWith(realRoot)) return res.writeHead(403).end();
+      body = await readFile(target);
+    } catch {
+      return res.writeHead(404).end();
+    }
+    res.writeHead(200, { 'content-type': types[extname(path)] || 'application/octet-stream' });
+    res.end(body);
   });
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server)));
 }
